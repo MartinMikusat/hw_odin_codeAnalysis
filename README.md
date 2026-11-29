@@ -113,6 +113,10 @@ nearest directory with `.git` or `code-analysis.json`.
 - `edit` applies every hunk or none, requires the stated match count on whole
   lines, and then checks each touched project. A rejected hunk shows the first
   differing line when it can locate the candidate block.
+- `rename-package OLD NEW` atomically rewrites package headers, imports (both
+  relative paths and `OLD:*` collections, or explicit `--old-import`/`--new-import`),
+  and unshadowed qualified `OLD.Symbol` references across `.odin` files, with
+  `--dry-run` and exact `--expect-*` count assertions plus a post-edit check.
 - `check --explain` shows the project root, configuration source, and compiler
   command before execution. This option leaves compiler and pin state untouched.
   Failed checks group repeated diagnostics and link relevant declarations.

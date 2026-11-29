@@ -5,6 +5,7 @@ import "core:fmt"
 import "core:os"
 import "core:path/filepath"
 import "core:slice"
+import "core:strconv"
 import "core:strings"
 
 import "code_analysis:transport"
@@ -198,6 +199,123 @@ run_edit :: proc(root: string, explicit: bool, arguments: []string) {
 	}
 	if !passed {
 		fmt.println("the edits were written; fix the check errors with further edits")
+		os.exit(1)
+	}
+}
+
+parse_non_negative_option :: proc(name, source: string, maximum: int) -> int {
+	value, parsed := strconv.parse_int(source)
+	if !parsed || value < 0 || value > maximum {
+		fail(fmt.tprintf("%s must be between 0 and %d", name, maximum))
+	}
+	return value
+}
+
+run_rename_package :: proc(root: string, explicit: bool, arguments: []string) {
+	options := workflow.Rename_Package_Options{
+		root              = project_root(root, explicit),
+		expect_files      = -1,
+		expect_packages   = -1,
+		expect_imports    = -1,
+		expect_references = -1,
+		expect_total      = -1,
+	}
+	scopes := make([dynamic]string, context.temp_allocator)
+	positionals := make([dynamic]string, context.temp_allocator)
+	check_names := make([dynamic]string, context.temp_allocator)
+	skip_check := false
+
+	for index := 0; index < len(arguments); index += 1 {
+		switch arguments[index] {
+		case "--old-import":
+			options.old_import = option_value(arguments, &index)
+		case "--new-import":
+			options.new_import = option_value(arguments, &index)
+		case "--scope":
+			append(&scopes, option_value(arguments, &index))
+		case "--dry-run":
+			options.dry_run = true
+		case "--no-check":
+			skip_check = true
+		case "--check":
+			append(&check_names, option_value(arguments, &index))
+		case "--expect-files":
+			options.expect_files = parse_non_negative_option("--expect-files", option_value(arguments, &index), 1_000_000)
+		case "--expect-packages":
+			options.expect_packages = parse_non_negative_option("--expect-packages", option_value(arguments, &index), 1_000_000)
+		case "--expect-imports":
+			options.expect_imports = parse_non_negative_option("--expect-imports", option_value(arguments, &index), 1_000_000)
+		case "--expect-references":
+			options.expect_references = parse_non_negative_option("--expect-references", option_value(arguments, &index), 1_000_000)
+		case "--expect-total":
+			options.expect_total = parse_non_negative_option("--expect-total", option_value(arguments, &index), 1_000_000)
+		case:
+			if strings.has_prefix(arguments[index], "-") {
+				fail(fmt.tprintf("unknown rename-package option %s", arguments[index]))
+			}
+			append(&positionals, arguments[index])
+		}
+	}
+
+	if len(positionals) != 2 {
+		fail("usage: rename-package OLD_NAME NEW_NAME [--old-import PATH --new-import PATH] [--scope DIR]... [--dry-run] [--expect-files N] [--expect-packages N] [--expect-imports N] [--expect-references N] [--expect-total N] [--no-check] [--check NAME]")
+	}
+	options.old_name = positionals[0]
+	options.new_name = positionals[1]
+	options.scopes = scopes[:]
+
+	report := workflow.plan_rename_package(options)
+	tracked.event.hunks = report.counts.total
+	if len(report.errors) > 0 {
+		for error in report.errors {
+			fmt.eprintln(error)
+		}
+		tracked.event.outcome, tracked.event.reason = "rejected", "rename-package"
+		fail("rename-package aborted; nothing was written")
+	}
+
+	if options.dry_run {
+		summary := workflow.format_rename_package_summary(report, true)
+		fmt.println(summary)
+		tracked.event.results = report.counts.files
+		tracked.event.output_bytes = len(summary)
+		track_finish()
+		return
+	}
+
+	if write_error := workflow.commit_edits(report.edit_report); write_error != "" {
+		tracked.event.reason = "write"
+		fail(write_error)
+	}
+	tracked.event.results = report.counts.files
+	summary := workflow.format_rename_package_summary(report, false)
+	fmt.println(summary)
+	tracked.event.output_bytes = len(summary)
+	track_finish()
+
+	if skip_check {
+		return
+	}
+
+	projects := make([dynamic]string, context.temp_allocator)
+	for file in report.edit_report.files {
+		project := explicit ? options.root : workflow.find_project_root(filepath.dir(file.path))
+		if !slice.contains(projects[:], project) {
+			append(&projects, project)
+		}
+	}
+	passed := true
+	for project, index in projects {
+		if index >= CHECKED_PROJECTS_MAX {
+			break
+		}
+		if len(projects) > 1 {
+			fmt.printfln("project %s", project)
+		}
+		passed = perform_check({root = project, names = check_names[:]}, "rename-package") && passed
+	}
+	if !passed {
+		fmt.println("the package rename was written; fix the check errors before continuing")
 		os.exit(1)
 	}
 }

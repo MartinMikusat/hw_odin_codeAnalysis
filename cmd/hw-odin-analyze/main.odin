@@ -25,6 +25,7 @@ print_usage :: proc() {
 Workflow commands (text output; the project root is the nearest repository):
   check [NAME...] [--no-pins] [--max N] [--full] [--explain]
   edit [--no-check] [--check NAME] < HUNKS
+  rename-package OLD NEW [--old-import P --new-import P] [--scope DIR]... [--dry-run] [--expect-* N] [--no-check] [--check NAME]
   show NAME            including PACKAGE.TYPE.FIELD
   uses NAME            list indexed references by name
   crash [--app NAME] [--report FILE] [--devlog DIRECTORY]
@@ -1894,6 +1895,9 @@ main :: proc() {
 		return
 	case "edit":
 		run_edit(root, root_explicit, arguments[1:])
+		return
+	case "rename-package":
+		run_rename_package(root, root_explicit, arguments[1:])
 		return
 	case "guard":
 		run_guard()

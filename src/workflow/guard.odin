@@ -51,7 +51,8 @@ PIPED_COMPILE_REASON ::
 
 SCRIPTED_EDIT_REASON ::
 	"Blocked, and no part of the command ran: this scripted rewrite of Odin source can silently match nothing. Use " +
-	"`hw-odin-analyze edit <<'EOF'` with `@@ FILE`, `<<<<`, old lines, `====`, new lines, `>>>>`; " +
+	"`hw-odin-analyze edit <<'EOF'` with `@@ FILE`, `<<<<`, old lines, `====`, new lines, `>>>>` " +
+	"(or `hw-odin-analyze rename-package OLD NEW` for bulk package/import renames); " +
 	"each hunk must match exactly once (or `count=N`) and the check runs afterwards. " +
 	"A script is allowed when it asserts every match count."
 
@@ -252,7 +253,7 @@ compiles :: proc(words: []string, directory: string) -> bool {
 		return false
 	case "hw-odin-analyze":
 		for argument in arguments {
-			if argument == "edit" {
+			if argument == "edit" || argument == "rename-package" {
 				return true
 			}
 		}

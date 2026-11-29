@@ -201,6 +201,27 @@ load_shared_collections :: proc(root: string, config: ^Config, allocator := cont
 			}
 		}
 	}
+	parent := filepath.dir(root)
+	shared, _ := filepath.join({parent, "odin_libraries", "odin-workspace.json"}, context.temp_allocator)
+	beside, _ := filepath.join({parent, "odin-workspace.json"}, context.temp_allocator)
+	for manifest in ([]string{shared, beside}) {
+		data, read_error := read_bounded_file(manifest, 64 * 1024, context.temp_allocator)
+		if read_error != .None {
+			continue
+		}
+		parsed: struct {
+			collections: map[string]string,
+		}
+		if json.unmarshal(data, &parsed, allocator = context.temp_allocator) != nil {
+			continue
+		}
+		manifest_dir := filepath.dir(manifest)
+		for name, rel_path in parsed.collections {
+			joined, _ := filepath.join({manifest_dir, rel_path}, context.temp_allocator)
+			cleaned, _ := filepath.clean(joined, context.temp_allocator)
+			add_collection(root, &collections, {name = name, path = cleaned}, allocator)
+		}
+	}
 	config.collections = collections[:]
 }
 

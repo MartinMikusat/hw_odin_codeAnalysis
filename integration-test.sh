@@ -847,3 +847,40 @@ exec 9>&-
 partial_fifo_open=false
 wait "$partial_client_pid" || true
 partial_client_pid=""
+
+rename_root="$timeout_root/rename-pkg"
+mkdir -p "$rename_root/alpha" "$rename_root/consumer"
+cat > "$rename_root/alpha/alpha.odin" <<'EOF'
+package alpha
+
+answer :: proc() -> int {
+	return 42
+}
+EOF
+cat > "$rename_root/consumer/main.odin" <<'EOF'
+package main
+
+import "../alpha"
+
+main :: proc() {
+	_ = alpha.answer()
+}
+EOF
+
+dry_out=$("$binary" --root "$rename_root" rename-package alpha beta --dry-run --expect-files 2 --expect-packages 1 --expect-imports 1 --expect-references 1)
+if ! printf '%s\n' "$dry_out" | grep -Fq 'rename-package dry-run: files=2 packages=1 imports=1 references=1 total=3'; then
+  printf 'unexpected rename-package dry-run output:\n%s\n' "$dry_out" >&2
+  exit 1
+fi
+if grep -Fq 'beta' "$rename_root/alpha/alpha.odin"; then
+  printf 'rename-package --dry-run modified files\n' >&2
+  exit 1
+fi
+
+apply_out=$("$binary" --root "$rename_root" rename-package alpha beta --no-check --expect-total 3)
+if ! printf '%s\n' "$apply_out" | grep -Fq 'rename-package applied: files=2 packages=1 imports=1 references=1 total=3'; then
+  printf 'unexpected rename-package applied output:\n%s\n' "$apply_out" >&2
+  exit 1
+fi
+mv "$rename_root/alpha" "$rename_root/beta"
+hw-odin check "$rename_root/consumer" -vet -strict-style >/dev/null
