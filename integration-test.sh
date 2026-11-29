@@ -121,7 +121,7 @@ usage_status="$(
     ./build/hw-odin-analyze --compact usage status
 )"
 printf '%s\n' "$usage_status" | jq -e '
-  (.schema_version == 1) and
+  (.schema_version == 2) and
   (.session_count == 1) and
   (.event_count == 11) and
   (.payload_count == 11) and
@@ -250,7 +250,7 @@ _, initialized = call({
         "clientInfo": {"name": "codex-mcp-client", "version": "integration"},
     },
 })
-assert initialized["result"]["serverInfo"]["version"] == "0.5.0"
+assert initialized["result"]["serverInfo"]["version"] == "0.7.0"
 
 tool_list_bytes, listed = call({
     "jsonrpc": "2.0",
@@ -867,7 +867,7 @@ main :: proc() {
 }
 EOF
 
-dry_out=$("$binary" --root "$rename_root" rename-package alpha beta --dry-run --expect-files 2 --expect-packages 1 --expect-imports 1 --expect-references 1)
+dry_out=$(./build/hw-odin-analyze --root "$rename_root" rename-package alpha beta --dry-run --expect-files 2 --expect-packages 1 --expect-imports 1 --expect-references 1)
 if ! printf '%s\n' "$dry_out" | grep -Fq 'rename-package dry-run: files=2 packages=1 imports=1 references=1 total=3'; then
   printf 'unexpected rename-package dry-run output:\n%s\n' "$dry_out" >&2
   exit 1
@@ -877,7 +877,7 @@ if grep -Fq 'beta' "$rename_root/alpha/alpha.odin"; then
   exit 1
 fi
 
-apply_out=$("$binary" --root "$rename_root" rename-package alpha beta --no-check --expect-total 3)
+apply_out=$(./build/hw-odin-analyze --root "$rename_root" rename-package alpha beta --no-check --expect-total 3)
 if ! printf '%s\n' "$apply_out" | grep -Fq 'rename-package applied: files=2 packages=1 imports=1 references=1 total=3'; then
   printf 'unexpected rename-package applied output:\n%s\n' "$apply_out" >&2
   exit 1
