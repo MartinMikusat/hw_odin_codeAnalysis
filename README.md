@@ -55,11 +55,11 @@ hw-odin-analyze --root /path/to/project status
 hw-odin-analyze --root /path/to/project stop
 ```
 
-Audit every implementation primitive in one request by sending a JSON object on stdin:
+From the project root, send a JSON object on stdin to audit the implementation primitives in one request.
 
 ```sh
 printf '%s\n' '{
-  "target_project": "example_app",
+  "target_project": ".",
   "primitives": [
     {
       "id": "weekday",
@@ -67,7 +67,7 @@ printf '%s\n' '{
       "search_terms": ["datetime.day_of_week", "day_of_week"]
     }
   ]
-}' | hw-odin-analyze --root /Users/martin/projects/main capability-audit
+}' | hw-odin-analyze --root "$PWD" capability-audit
 ```
 
 The MCP server retains indexes for the active compiler's complete `base`, `core`, and `vendor` trees plus every non-excluded workspace source and documentation file. An exact case-normalized symbol or qualified-name match returns `available`; token overlap returns `candidate`; no indexed match returns `not_found`. A `not_found` result is bounded search evidence.
