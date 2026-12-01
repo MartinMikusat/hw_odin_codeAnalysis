@@ -59,7 +59,7 @@ Audit every implementation primitive in one request by sending a JSON object on 
 
 ```sh
 printf '%s\n' '{
-  "target_project": "hw_calendar",
+  "target_project": "example_app",
   "primitives": [
     {
       "id": "weekday",
